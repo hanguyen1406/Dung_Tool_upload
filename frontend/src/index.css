@@ -1,0 +1,66 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-base:        #0d1117;
+  --bg-surface:     #161b22;
+  --bg-hover:       #21262d;
+  --bg-border:      #30363d;
+  --text-primary:   #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted:     #484f58;
+}
+
+html:not(.dark) {
+  --bg-base:        #ffffff;
+  --bg-surface:     #f6f8fa;
+  --bg-hover:       #eaeef2;
+  --bg-border:      #d0d7de;
+  --text-primary:   #1f2328;
+  --text-secondary: #656d76;
+  --text-muted:     #9198a1;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .card {
+    @apply bg-[var(--bg-surface)] border border-[var(--bg-border)] rounded-xl;
+  }
+  .input {
+    @apply bg-[var(--bg-base)] border border-[var(--bg-border)] rounded-lg px-3 py-2
+           text-[var(--text-primary)] placeholder-[var(--text-muted)]
+           focus:outline-none focus:border-blue-500 transition-colors;
+  }
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500
+           text-white rounded-lg text-sm font-medium transition-colors
+           disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-4 py-2 bg-[var(--bg-hover)]
+           hover:bg-[var(--bg-border)] text-[var(--text-secondary)]
+           hover:text-[var(--text-primary)] border border-[var(--bg-border)]
+           rounded-lg text-sm font-medium transition-colors
+           disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-icon {
+    @apply rounded-lg text-[var(--text-muted)] hover:text-[var(--text-secondary)]
+           hover:bg-[var(--bg-hover)] transition-colors;
+  }
+  .badge-success { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30; }
+  .badge-error   { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-500/10    text-red-400    border border-red-500/30;     }
+  .badge-warning { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10  text-amber-400  border border-amber-500/30;   }
+  .badge-info    { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10   text-blue-400   border border-blue-500/30;    }
+  .badge-neutral { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--bg-hover)] text-[var(--text-muted)] border border-[var(--bg-border)]; }
+}

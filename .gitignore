@@ -1,0 +1,42 @@
+venv/
+__pycache__/
+.env
+*.json
+*.log
+*.mp4
+# Dependencies
+node_modules/
+ffmpeg_extracted
+# Build output
+dist/
+dist-ssr/
+ffmpeg.zip
+# Vite cache
+.vite/
+
+# Environment variables (nếu có)
+.env
+.env.local
+.env.*.local
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Lock files (giữ lại 1 cái tùy package manager)
+# yarn.lock     ← bỏ comment nếu dùng npm
+# package-lock.json ← bỏ comment nếu dùng yarn

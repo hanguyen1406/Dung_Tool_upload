@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADSUP TIKTOK - TikTok Automation Tool</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <!-- Top Header Navigation -->
+    <header class="top-header">
+        <div class="logo">ADSUP TIKTOK</div>
+        <nav class="top-nav">
+            <div class="top-nav-item active" onclick="showMainTab('accounts')">QUẢN LÝ TÀI KHOẢN</div>
+            <div class="top-nav-item" onclick="showMainTab('content')">QUẢN LÝ NỘI DUNG</div>
+            <div class="top-nav-item" onclick="showMainTab('scripts')">KỊCH BẢN TƯƠNG TÁC</div>
+            <div class="top-nav-item" onclick="showMainTab('seeding')">CHỨC NĂNG SEEDING</div>
+            <div class="top-nav-item" onclick="showMainTab('marketing')">VIRAL MARKETING</div>
+            <div class="top-nav-item" onclick="showMainTab('update')">CẬP NHẬT THÔNG TIN</div>
+            <div class="top-nav-item" onclick="showMainTab('data')">QUÉT DỮ LIỆU</div>
+        </nav>
+    </header>
+
+    <div class="app-container">
+        <!-- Sidebar - Context Specific -->
+        <aside class="sidebar" id="contextSidebar">
+            <!-- Sidebar content changes based on top tab -->
+            <div id="accountsSidebar">
+                <div class="sidebar-title">Quản lý</div>
+                <div class="nav-item active" onclick="showSubTab('all-accounts')">Tất cả tài khoản</div>
+                <div class="nav-item" onclick="openModal('importModal')">Thêm tài khoản</div>
+                <div class="nav-item" onclick="openModal('proxyModal')">Cấu hình Proxy</div>
+                <div class="sidebar-title">Tác vụ</div>
+                <div class="nav-item" onclick="showSubTab('history')">Lịch sử chạy</div>
+            </div>
+
+            <div id="updateSidebar" style="display:none">
+                <div class="sidebar-title">Cập nhật</div>
+                <div class="nav-item" onclick="showSubTab('update-info')">Thay đổi thông tin</div>
+                <div class="nav-item" onclick="showSubTab('reg-acc')">Tạo Nick TikTok (Reg Acc)</div>
+                <div class="nav-item">Tính năng Hotmail</div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Accounts View -->
+            <div id="accountsView" class="view-panel">
+                <div class="controls-bar">
+                    <button class="btn btn-primary" onclick="openModal('importModal')">+ Thêm tài khoản</button>
+                    <button class="btn btn-success" onclick="runBatchAction('nurture')">Nuôi tài khoản</button>
+                    <button class="btn btn-secondary" onclick="runBatchAction('check-status')">Check Live/Die</button>
+                    <button class="btn btn-info" onclick="runBatchAction('auto-login')"
+                        style="background:#00bcd4; color:white;">Đăng nhập tự động</button>
+                    <button class="btn" onclick="runBatchLogin()"
+                        style="background:#9c27b0; color:white;">
+                        🔑 Login (chọn nick)
+                    </button>
+                    <button class="btn btn-warning" onclick="openModal('updateProfileModal')"
+                        style="background:#f39c12; color:white;">Cập nhật hồ sơ</button>
+                    <button class="btn" onclick="openModal('exportModal')"
+                        style="background:#00897b; color:white;">📤 Xuất dữ liệu</button>
+                    <div style="flex:1"></div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted)">
+                        Tổng: {{ accounts|length }} | Live: <span class="status-live" id="liveCount">0</span> | Die:
+                        <span class="status-die" id="dieCount">0</span>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="accountTable">
+                        <thead>
+                            <tr> 
+                                <th><input type="checkbox" id="selectAll" onclick="toggleSelectAll()"></th>
+                                <th>STT</th>
+                                <th>ID TikTok</th>
+                                <th>Mật khẩu</th>
+                                <th>Họ tên</th>                                
+                                <th>Email</th>
+                                <th>Trạng thái</th>
+                                <th>Ghi chú</th>
+                                <th>Nguồn</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for account in accounts %}
+                            <tr style="cursor:pointer;" onclick="openAccountDetail('{{ account.email }}')">
+                                <td onclick="event.stopPropagation()">
+                                    <input type="checkbox" class="acc-checkbox" data-id="{{ account.id }}">
+                                </td>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ account.username or account.uid }}</td>
+                                <td>{{ account.password or '********' }}</td>
+                                <td>{{ account.full_name or '-' }}</td>
+                                <td>{{ account.email or '-' }}</td>
+                                <td class="status-{{ account.status.lower() }}">{{ account.status }}</td>
+                                <td>{{ account.notes or '-' }}</td>
+                                <td>
+                                    {% if account._source == 'mongo' %}
+                                        <span style="color:#4caf50; font-size:0.75rem;">🍃 Mongo</span>
+                                    {% else %}
+                                        <span style="color:#2196f3; font-size:0.75rem;">🗄️ SQLite</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+
+                    <!-- Thanh tìm kiếm + phân trang -->
+                    <div style="display:flex; justify-content:space-between; align-items:center;
+                                padding:12px 0; border-top:1px solid var(--glass-border); margin-top:8px; flex-wrap:wrap; gap:8px;">
+                        
+                        <!-- Search -->
+                        <input type="text" id="tableSearch" placeholder="🔍 Tìm nhanh..."
+                            oninput="filterTable(this.value)"
+                            style="background:#111; color:white; border:1px solid #444; padding:6px 12px;
+                                border-radius:6px; font-size:0.8rem; width:220px; outline:none;">
+
+                        <!-- Paging info + buttons -->
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span id="pageInfo" style="font-size:0.78rem; color:#888;"></span>
+                            
+                            <button id="btnPrev" onclick="changePage(-1)"
+                                style="padding:4px 10px; border-radius:4px; border:1px solid #444;
+                                    background:#222; color:#aaa; cursor:pointer; font-size:0.78rem;">
+                                ◀ Trước
+                            </button>
+                            
+                            <div id="pageButtons" style="display:flex; gap:4px; align-items:center;"></div>
+                            
+                            <button id="btnNext" onclick="changePage(1)"
+                                style="padding:4px 10px; border-radius:4px; border:1px solid #444;
+                                    background:#222; color:#aaa; cursor:pointer; font-size:0.78rem;">
+                                Sau ▶
+                            </button>
+
+                            <!-- Chọn số dòng/trang -->
+                            <select onchange="changePageSize(this.value)"
+                                style="background:#222; color:#aaa; border:1px solid #444; padding:4px 6px;
+                                    border-radius:4px; font-size:0.78rem; cursor:pointer;">
+                                <option value="20">20/trang</option>
+                                <option value="50">50/trang</option>
+                                <option value="100">100/trang</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reg Acc View -->
+            <div id="regAccView" class="view-panel" style="display:none">
+                <div class="header">
+                    <h2>Tạo Nick TikTok (Reg Acc)</h2>
+                    <p style="color: var(--text-muted); font-size: 0.8rem;">Upload file hoặc dán link Google Sheets để đăng ký tự động</p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 1rem;">
+                    <!-- CỘT TRÁI: Upload files / Link -->
+                    <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--glass-border); display:flex; flex-direction:column; gap:16px;">
+                        <div class="sidebar-title" style="margin-left:0">📂 Nguồn dữ liệu</div>
+
+                        <!-- === ACCOUNTS === -->
+                        <div>
+                            <label style="font-size:0.8rem; color:var(--text-muted); display:block; margin-bottom:6px;">
+                                📋 Accounts (.txt / .xlsx / .csv hoặc Google Sheets)
+                            </label>
+                            <!-- Tab chọn nguồn -->
+                            <div style="display:flex; gap:0; margin-bottom:6px;">
+                                <button onclick="setInputMode('accounts','file')" id="accModeFile"
+                                    style="flex:1; padding:5px; font-size:0.75rem; background:#9c27b0; color:white; border:none; border-radius:4px 0 0 4px; cursor:pointer;">
+                                    📁 File
+                                </button>
+                                <button onclick="setInputMode('accounts','link')" id="accModeLink"
+                                    style="flex:1; padding:5px; font-size:0.75rem; background:#333; color:#aaa; border:none; border-radius:0 4px 4px 0; cursor:pointer;">
+                                    🔗 Link
+                                </button>
+                            </div>
+                            <!-- File drop -->
+                            <div id="accFileZone">
+                                <div id="dropAccounts" class="drop-zone" onclick="document.getElementById('fileAccounts').click()">
+                                    <span id="dropAccountsLabel">📄 Kéo thả hoặc click để chọn file</span>
+                                    <input type="file" id="fileAccounts" accept=".txt,.xlsx,.csv,.xls"
+                                        style="display:none" onchange="handleFileSelect('fileAccounts','dropAccountsLabel','accountsFileName')">
+                                </div>
+                                <div id="accountsFileName" style="font-size:0.75rem; color:#4caf50; margin-top:4px;"></div>
+                            </div>
+                            <!-- Link input -->
+                            <div id="accLinkZone" style="display:none;">
+                                <input type="text" id="accSheetLink" placeholder="https://docs.google.com/spreadsheets/d/..."
+                                    style="width:100%; background:#111; color:white; border:1px solid #555; padding:8px; border-radius:4px; font-size:0.8rem;">
+                                <div style="font-size:0.72rem; color:#888; margin-top:4px;">
+                                    ⚠️ Sheet phải được chia sẻ công khai (Anyone with link → Viewer)
+                                </div>
+                                <div id="accLinkStatus" style="font-size:0.75rem; margin-top:4px;"></div>
+                            </div>
+                            <!-- Preview dữ liệu đọc được -->
+                            <div id="accPreview" style="display:none; margin-top:8px; padding:8px; background:#0d0d0d;
+                                border:1px solid #333; border-radius:4px; font-size:0.72rem; color:#aaa; max-height:80px; overflow-y:auto;">
+                            </div>
+                        </div>
+
+                        <!-- === PROXIES === -->
+                        <div>
+                            <label style="font-size:0.8rem; color:var(--text-muted); display:block; margin-bottom:6px;">
+                                🌐 Proxies (.txt hoặc Google Sheets)
+                            </label>
+                            <div style="display:flex; gap:0; margin-bottom:6px;">
+                                <button onclick="setInputMode('proxies','file')" id="proxModeFile"
+                                    style="flex:1; padding:5px; font-size:0.75rem; background:#9c27b0; color:white; border:none; border-radius:4px 0 0 4px; cursor:pointer;">
+                                    📁 File
+                                </button>
+                                <button onclick="setInputMode('proxies','link')" id="proxModeLink"
+                                    style="flex:1; padding:5px; font-size:0.75rem; background:#333; color:#aaa; border:none; border-radius:0 4px 4px 0; cursor:pointer;">
+                                    🔗 Link
+                                </button>
+                            </div>
+                            <div id="proxFileZone">
+                                <div id="dropProxies" class="drop-zone" onclick="document.getElementById('fileProxies').click()">
+                                    <span id="dropProxiesLabel">📄 Kéo thả hoặc click để chọn file</span>
+                                    <input type="file" id="fileProxies" accept=".txt"
+                                        style="display:none" onchange="handleFileSelect('fileProxies','dropProxiesLabel','proxiesFileName')">
+                                </div>
+                                <div id="proxiesFileName" style="font-size:0.75rem; color:#4caf50; margin-top:4px;"></div>
+                            </div>
+                            <div id="proxLinkZone" style="display:none;">
+                                <input type="text" id="proxSheetLink" placeholder="https://docs.google.com/spreadsheets/d/..."
+                                    style="width:100%; background:#111; color:white; border:1px solid #555; padding:8px; border-radius:4px; font-size:0.8rem;">
+                                <div id="proxLinkStatus" style="font-size:0.75rem; margin-top:4px;"></div>
+                            </div>
+                            <div id="proxPreview" style="display:none; margin-top:8px; padding:8px; background:#0d0d0d;
+                                border:1px solid #333; border-radius:4px; font-size:0.72rem; color:#aaa; max-height:80px; overflow-y:auto;">
+                            </div>
+                        </div>
+
+                        <!-- Mapping hint -->
+                        <div style="padding:10px; background:#111; border-radius:6px; border:1px solid #2a2a2a; font-size:0.72rem; color:#888; line-height:1.7;">
+                            <div style="color:#aaa; margin-bottom:4px; font-weight:600;">📌 Định dạng được hỗ trợ:</div>
+                            <div>• <span style="color:#e91e63;">TXT</span>: mỗi dòng = 1 account, phân cách bằng <code style="color:#ff9800;">|</code> hoặc <code style="color:#ff9800;">,</code> hoặc <code style="color:#ff9800;">tab</code></div>
+                            <div>• <span style="color:#4caf50;">Excel/CSV</span>: tự nhận diện cột <code style="color:#ff9800;">email, password, proxy...</code></div>
+                            <div>• <span style="color:#2196f3;">Google Sheets</span>: dòng đầu = header, các cột tự map</div>
+                            <div style="margin-top:4px; color:#666;">Ví dụ TXT: <code>email@x.com|pass123</code> hoặc <code>email@x.com,pass,proxy</code></div>
+                        </div>
+                    </div>
+
+                    <!-- CỘT PHẢI: Cấu hình -->
+                    <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--glass-border);">
+                        <div class="sidebar-title" style="margin-left:0">⚙️ Cấu hình đăng ký</div>
+                        <div style="display:flex; flex-direction:column; gap:12px; margin-top:0.5rem;">
+                            <label style="font-size:0.8rem; color:var(--text-muted)">
+                                Số luồng (Threads):
+                                <input type="number" id="regThreads" value="1" min="1" max="10"
+                                    style="background:#111; color:white; border:1px solid #333; padding:4px; width:60px; margin-left:6px;">
+                            </label>
+                            <label style="font-size:0.8rem; color:var(--text-muted)">
+                                Định dạng mật khẩu:
+                                <input type="text" id="regPassFormat" value="Adsup151121@"
+                                    style="background:#111; color:white; border:1px solid #333; padding:4px; width:100%; margin-top:4px; display:block;">
+                            </label>
+                            <label style="font-size:0.8rem; color:var(--text-muted)">Khoảng năm sinh: 1985 - 2005</label>
+                            <label style="font-size:0.8rem; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
+                                <input type="checkbox" id="regAutoLogin" checked>
+                                Đăng nhập luôn trình duyệt sau khi tạo
+                            </label>
+
+                            <!-- ── Google Sheets Output ── -->
+                            <div style="padding:10px; background:#111; border-radius:6px; border:1px solid #2a2a2a;">
+                                <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px; margin-bottom:8px; cursor:pointer;">
+                                    <input type="checkbox" id="enableSheetOutput" onchange="toggleSheetOutput()">
+                                    <span style="color:#4caf50;">🟢 Ghi kết quả vào Google Sheets</span>
+                                </label>
+                                <div id="sheetOutputArea" style="display:none;">
+                                    <input type="text" id="regSheetUrl"
+                                        placeholder="https://docs.google.com/spreadsheets/d/..."
+                                        style="width:100%; background:#0d0d0d; color:white; border:1px solid #444;
+                                            padding:8px; border-radius:4px; font-size:0.78rem; box-sizing:border-box;">
+                                    <div style="font-size:0.72rem; color:#888; margin-top:6px; line-height:1.6;">
+                                        ⚠️ Sheet phải chia sẻ với <b style="color:#aaa;">service account email</b> quyền <b style="color:#aaa;">Editor</b><br>
+                                        📌 Kết quả tự động ghi vào sheet <b style="color:#ff9800;">"LIST MAIL"</b>:<br>
+                                        <span style="color:#ff9800;">F</span>=Trạng thái &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">G</span>=Link TikTok &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">H</span>=Username &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">I</span>=Pass TikTok
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ── Google Sheets Output ── -->
+                            <div style="padding:10px; background:#111; border-radius:6px; border:1px solid #2a2a2a;">
+                                <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px; margin-bottom:8px; cursor:pointer;">
+                                    <input type="checkbox" id="enableSheetOutput" onchange="toggleSheetOutput()">
+                                    <span style="color:#4caf50;">🟢 Ghi kết quả vào Google Sheets</span>
+                                </label>
+                                <div id="sheetOutputArea" style="display:none;">
+                                    <input type="text" id="regSheetUrl"
+                                        placeholder="https://docs.google.com/spreadsheets/d/..."
+                                        style="width:100%; background:#0d0d0d; color:white; border:1px solid #444;
+                                            padding:8px; border-radius:4px; font-size:0.78rem; box-sizing:border-box;">
+                                    <div style="font-size:0.72rem; color:#888; margin-top:6px; line-height:1.6;">
+                                        ⚠️ Sheet phải chia sẻ với <b style="color:#aaa;">service account email</b> quyền <b style="color:#aaa;">Editor</b><br>
+                                        📌 Kết quả tự động ghi vào sheet <b style="color:#ff9800;">"LIST MAIL"</b>:<br>
+                                        <span style="color:#ff9800;">F</span>=Trạng thái &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">G</span>=Link TikTok &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">H</span>=Username &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">I</span>=Pass TikTok
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ── Google Sheets Output ── -->
+                            <div style="padding:10px; background:#111; border-radius:6px; border:1px solid #2a2a2a;">
+                                <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px; margin-bottom:8px; cursor:pointer;">
+                                    <input type="checkbox" id="enableSheetOutput" onchange="toggleSheetOutput()">
+                                    <span style="color:#4caf50;">🟢 Ghi kết quả vào Google Sheets</span>
+                                </label>
+                                <div id="sheetOutputArea" style="display:none;">
+                                    <input type="text" id="regSheetUrl"
+                                        placeholder="https://docs.google.com/spreadsheets/d/..."
+                                        style="width:100%; background:#0d0d0d; color:white; border:1px solid #444;
+                                            padding:8px; border-radius:4px; font-size:0.78rem; box-sizing:border-box;">
+                                    <div style="font-size:0.72rem; color:#888; margin-top:6px; line-height:1.6;">
+                                        ⚠️ Sheet phải chia sẻ với <b style="color:#aaa;">service account email</b> quyền <b style="color:#aaa;">Editor</b><br>
+                                        📌 Kết quả tự động ghi vào sheet <b style="color:#ff9800;">"LIST MAIL"</b>:<br>
+                                        <span style="color:#ff9800;">F</span>=Trạng thái &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">G</span>=Link TikTok &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">H</span>=Username &nbsp;·&nbsp;
+                                        <span style="color:#ff9800;">I</span>=Pass TikTok
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mapping cột (hiện khi là Excel/Sheets) -->
+                            <div id="columnMappingBox" style="display:none; padding:10px; background:#111; border-radius:6px; border:1px solid #2a2a2a;">
+                                <div style="font-size:0.75rem; color:#aaa; margin-bottom:8px; font-weight:600;">🗂️ Map cột dữ liệu</div>
+                                <div style="display:grid; grid-template-columns:auto 1fr; gap:6px; align-items:center; font-size:0.75rem;">
+                                    <span style="color:#888;">Email:</span>
+                                    <select id="mapEmail" style="background:#222; color:white; border:1px solid #444; padding:3px; font-size:0.72rem;"><option value="">-- tự động --</option></select>
+                                    <span style="color:#888;">Password:</span>
+                                    <select id="mapPassword" style="background:#222; color:white; border:1px solid #444; padding:3px; font-size:0.72rem;"><option value="">-- tự động --</option></select>
+                                    <span style="color:#888;">Proxy:</span>
+                                    <select id="mapProxy" style="background:#222; color:white; border:1px solid #444; padding:3px; font-size:0.72rem;"><option value="">-- tự động --</option></select>
+                                </div>
+                            </div>
+
+                            <!-- Tổng kết parsed -->
+                            <div id="parsedSummary" style="display:none; padding:8px 10px; border-radius:6px; font-size:0.78rem;
+                                background:#1a2a1a; border:1px solid #2d5a2d; color:#4caf50;">
+                            </div>
+
+                            <!-- Status box -->
+                            <div id="regStatus" style="display:none; padding:10px; border-radius:6px; font-size:0.8rem;
+                                background:#1a2a1a; border:1px solid #2d5a2d; color:#4caf50; margin-top:4px; white-space:pre-line;">
+                                ⏳ Đang khởi động...
+                            </div>
+
+                            <button class="btn btn-primary" style="margin-top:0.5rem;" onclick="startRegistration()">
+                                🚀 Bắt đầu tạo Nick
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── MODAL CHI TIẾT ACCOUNT ── -->
+            <div id="accountDetailModal" class="modal"
+                style="display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+                    background:rgba(0,0,0,0.85); backdrop-filter:blur(6px);
+                    justify-content:center; align-items:center; z-index:9999;">
+                <div style="background:var(--card-bg); padding:2rem; border-radius:12px; width:700px; max-height:85vh;
+                            overflow-y:auto; border:1px solid var(--glass-border); position:relative;">
+
+                    <!-- Header -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+                        <h3 style="margin:0;">📋 Chi tiết tài khoản</h3>
+                        <button onclick="closeModal('accountDetailModal')"
+                            style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer;">✕
+                        </button>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+                            <h3 style="margin:0;">📋 Chi tiết tài khoản</h3>
+                            <div style="display:flex; gap:8px; align-items:center;">
+                                <!-- Nút login nhanh -->
+                                <button id="detailLoginBtn"
+                                    style="display:none; padding:6px 14px; font-size:0.8rem;
+                                        background:#9c27b0; color:white; border:none;
+                                        border-radius:6px; cursor:pointer;">
+                                    🔑 Đăng nhập
+                                </button>
+                                <button onclick="closeModal('accountDetailModal')"
+                                    style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer;">✕</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Loading spinner -->
+                    <div id="detailLoading" style="text-align:center; padding:2rem;">
+                        <div class="spinner"></div>
+                        <p style="color:var(--text-muted); margin-top:1rem;">Đang tải dữ liệu...</p>
+                    </div>
+
+                    <!-- Content (ẩn khi đang load) -->
+                    <div id="detailContent" style="display:none;">
+
+                        <!-- Status badge -->
+                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:1.5rem;">
+                            <span id="detailStatusBadge" style="padding:4px 14px; border-radius:20px; font-size:0.8rem; font-weight:600;"></span>
+                            <span id="detailEmail" style="color:var(--text-muted); font-size:0.85rem;"></span>
+                        </div>
+
+                        <!-- Grid thông tin -->
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+
+                            <div class="detail-card">
+                                <div class="detail-label">🎭 TikTok ID / Nickname</div>
+                                <div class="detail-value" id="detailNickname">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">🔑 Mật khẩu TikTok</div>
+                                <div class="detail-value" id="detailPassword" style="font-family:monospace;">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">📧 Email</div>
+                                <div class="detail-value" id="detailEmailFull">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">🖥️ AdsPower Profile ID</div>
+                                <div class="detail-value" id="detailProfileId" style="font-family:monospace;">—</div>
+                            </div>
+
+                            <!-- ✅ CHỈ có 1 id="detailTiktokUid" duy nhất -->
+                            <div class="detail-card">
+                                <div class="detail-label">🆔 TikTok UID</div>
+                                <div class="detail-value" id="detailTiktokUid" style="font-family:monospace;">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">🌐 Proxy</div>
+                                <div class="detail-value" id="detailProxy" style="font-family:monospace; font-size:0.8rem;">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">🕐 Ngày tạo</div>
+                                <div class="detail-value" id="detailCreatedAt">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">🔄 Cập nhật lần cuối</div>
+                                <div class="detail-value" id="detailUpdatedAt">—</div>
+                            </div>
+
+                            <div class="detail-card">
+                                <div class="detail-label">❌ Lý do thất bại</div>
+                                <div class="detail-value" id="detailErrorMsg" style="color:#f44336;">—</div>
+                            </div>
+                        </div>
+
+                        <!-- Cookie (full width) -->
+                        <div class="detail-card" style="margin-top:12px;">
+                            <div class="detail-label">🍪 Cookie TikTok</div>
+                            <div id="detailCookie"
+                                style="font-family:monospace; font-size:0.72rem; color:#aaa; word-break:break-all;
+                                    max-height:100px; overflow-y:auto; margin-top:6px; padding:8px;
+                                    background:#0d0d0d; border-radius:4px; border:1px solid #333;">—</div>
+                            <button onclick="copyCookie()" style="margin-top:6px; padding:4px 12px; font-size:0.75rem;
+                                background:#333; color:white; border:1px solid #555; border-radius:4px; cursor:pointer;">
+                                📋 Copy Cookie
+                            </button>
+                        </div>
+
+                        <!-- Fingerprint -->
+                        <div class="detail-card" style="margin-top:12px;">
+                            <div class="detail-label">🖱️ Fingerprint</div>
+                            <pre id="detailFingerprint"
+                                style="font-size:0.72rem; color:#aaa; max-height:120px; overflow-y:auto;
+                                    background:#0d0d0d; padding:8px; border-radius:4px; border:1px solid #333; margin-top:6px;">—</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History View -->
+            <div id="historyView" class="view-panel" style="display:none">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Tài khoản</th>
+                                <th>Hành động</th>
+                                <th>Trạng thái</th>
+                                <th>Chi tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals (Import, Proxy, etc.) -->
+    <div id="importModal" class="modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); backdrop-filter:blur(5px); justify-content:center; align-items:center;">
+        <div
+            style="background:var(--card-bg); padding:1.5rem; border-radius:8px; width:600px; border:1px solid var(--glass-border);">
+            <h3>Nhập tài khoản (UID|Pass|Cookie|...)</h3>
+            <textarea id="importData"
+                style="width:100%; height:300px; margin:1rem 0; background:#111; color:white; border:1px solid #333; padding:10px; font-size:0.8rem;"></textarea>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-secondary" onclick="closeModal('importModal')">Hủy</button>
+                <button class="btn btn-primary" onclick="importAccs()">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update Profile Modal -->
+    <div id="updateProfileModal" class="modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); backdrop-filter:blur(5px); justify-content:center; align-items:center;">
+        <div
+            style="background:var(--card-bg); padding:1.5rem; border-radius:8px; width:400px; border:1px solid var(--glass-border);">
+            <h3>Cập nhật hồ sơ</h3>
+            <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1rem;">Áp dụng cho các tài khoản đang
+                chọn</p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <label style="font-size:0.8rem; color:var(--text-muted)">Nickname mới: <input type="text"
+                        id="newNickname" placeholder="Để trống nếu không đổi"
+                        style="background:#111; color:white; border:1px solid #333; padding:6px; border-radius:4px; width:100%;"></label>
+                <label style="font-size:0.8rem; color:var(--text-muted)">Tiểu sử (Bio): <textarea id="newBio"
+                        placeholder="Để trống nếu không đổi"
+                        style="background:#111; color:white; border:1px solid #333; padding:6px; border-radius:4px; width:100%; height:80px;"></textarea></label>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:1.5rem;">
+                <button class="btn btn-secondary" onclick="closeModal('updateProfileModal')">Hủy</button>
+                <button class="btn btn-primary" onclick="submitProfileUpdate()">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="exportModal" class="modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.85); backdrop-filter:blur(6px);
+            justify-content:center; align-items:center; z-index:9999;">
+        <div style="background:var(--card-bg); padding:2rem; border-radius:12px; width:500px;
+                    border:1px solid var(--glass-border); position:relative;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+                <h3 style="margin:0;">📤 Xuất dữ liệu</h3>
+                <button onclick="closeModal('exportModal')"
+                    style="background:none; border:none; color:white; font-size:1.4rem; cursor:pointer;">✕</button>
+            </div>
+
+            <!-- Phạm vi xuất -->
+            <div style="margin-bottom:1.2rem;">
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px; font-weight:600;">📋 Phạm vi</div>
+                <div style="display:flex; gap:8px;">
+                    <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                        <input type="radio" name="exportScope" value="all" checked> Tất cả tài khoản
+                    </label>
+                    <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                        <input type="radio" name="exportScope" value="selected"> Chỉ tài khoản đang chọn
+                    </label>
+                </div>
+            </div>
+
+            <!-- Cột xuất -->
+            <div style="margin-bottom:1.2rem;">
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px; font-weight:600;">📊 Cột xuất</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.78rem;">
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="email" checked> Email</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="username" checked> TikTok ID</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="tiktok_pass" checked> Mật khẩu TikTok</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="status" checked> Trạng thái</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="proxy" checked> Proxy</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="ads_profile_id" checked> AdsPower Profile ID</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="tiktok_uid"> TikTok UID</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="cookie"> Cookie</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="notes"> Ghi chú</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="created_at"> Ngày tạo</label>
+                    <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="export-col" value="fingerprint"> Fingerprint</label>
+                </div>
+            </div>
+
+            <!-- Google Sheets (optional) -->
+            <div style="margin-bottom:1.5rem; padding:12px; background:#111; border-radius:8px; border:1px solid #2a2a2a;">
+                <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px; margin-bottom:8px; cursor:pointer;">
+                    <input type="checkbox" id="exportToSheets" onchange="toggleSheetsInput()">
+                    <span style="color:#4caf50;">🟢 Đẩy lên Google Sheets</span>
+                </label>
+                <div id="sheetsInputArea" style="display:none; margin-top:8px;">
+                    <input type="text" id="exportSheetsLink"
+                        placeholder="https://docs.google.com/spreadsheets/d/..."
+                        style="width:100%; background:#0d0d0d; color:white; border:1px solid #444;
+                            padding:8px; border-radius:4px; font-size:0.78rem; box-sizing:border-box;">
+                    <div style="font-size:0.72rem; color:#888; margin-top:4px;">
+                        ⚠️ Sheet phải được chia sẻ với quyền Editor (Anyone with link → Editor)
+                    </div>
+                    <div id="sheetsExportStatus" style="font-size:0.75rem; margin-top:4px;"></div>
+                </div>
+            </div>
+
+            <!-- Buttons -->
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <button class="btn btn-secondary" onclick="closeModal('exportModal')">Hủy</button>
+                <button class="btn" onclick="exportToExcel()"
+                    style="background:#1565c0; color:white;">⬇️ Xuất Excel (.xlsx)</button>
+                <button class="btn" onclick="exportToCSV()"
+                    style="background:#2e7d32; color:white;">⬇️ Xuất CSV</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+    function changePageSize(size) {
+        PAGE_SIZE = parseInt(size);
+        renderPage(1);
+    }
+    // ── Helpers ──────────────────────────────────────────────────
+    function toggleSelectAll() {
+        const master = document.getElementById('selectAll').checked;
+        document.querySelectorAll('.acc-checkbox').forEach(cb => cb.checked = master);
+    }
+    function getSelectedIds() {
+        return Array.from(document.querySelectorAll('.acc-checkbox:checked'))
+                    .map(cb => cb.getAttribute('data-id'));
+    }
+    function getSelectedEmails() {
+        return Array.from(document.querySelectorAll('.acc-checkbox:checked'))
+                    .map(cb => cb.closest('tr').querySelector('td:nth-child(6)').textContent.trim())
+                    .filter(e => e && e !== '-');
+    }
+    function openModal(id)  { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+
+    // ── Phân trang ────────────────────────────────────────────
+    let PAGE_SIZE   = 15;   // ← let thay vì const
+    let currentPage = 1;
+    let allRows     = [];
+    let masterRows  = [];   // ← giữ toàn bộ rows gốc để reset filter
+
+    function changePageSize(size) {
+        PAGE_SIZE = parseInt(size);
+        renderPage(1);
+    }
+    function initPagination() {
+        masterRows = Array.from(document.querySelectorAll('#accountTable tbody tr'));
+        allRows    = [...masterRows];
+        renderPage(1);
+    }
+
+    function renderPage(page) {
+        currentPage = page;
+        const total = allRows.length;
+        const totalPages = Math.ceil(total / PAGE_SIZE);
+        const start = (page - 1) * PAGE_SIZE;
+        const end   = Math.min(start + PAGE_SIZE, total);
+
+        allRows.forEach((row, i) => {
+            row.style.display = (i >= start && i < end) ? '' : 'none';
+        });
+
+        // Cập nhật UI phân trang
+        document.getElementById('pageInfo').textContent =
+            `Trang ${page}/${totalPages} — ${start + 1}~${end} / ${total} tài khoản`;
+        document.getElementById('btnPrev').disabled = page <= 1;
+        document.getElementById('btnNext').disabled = page >= totalPages;
+
+        // Cập nhật số trang active
+        const btns = document.querySelectorAll('.page-btn');
+        btns.forEach(b => b.classList.toggle('active', parseInt(b.dataset.page) === page));
+        renderPageButtons(totalPages);
+    }
+
+    function renderPageButtons(totalPages) {
+        const container = document.getElementById('pageButtons');
+        if (!container) return;
+        container.innerHTML = '';
+        // Hiển thị max 7 nút
+        let pages = [];
+        if (totalPages <= 7) {
+            pages = Array.from({length: totalPages}, (_, i) => i + 1);
+        } else {
+            pages = [1];
+            if (currentPage > 3) pages.push('...');
+            for (let i = Math.max(2, currentPage-1); i <= Math.min(totalPages-1, currentPage+1); i++) {
+                pages.push(i);
+            }
+            if (currentPage < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+        }
+
+        pages.forEach(p => {
+            if (p === '...') {
+                const span = document.createElement('span');
+                span.textContent = '...';
+                span.style.cssText = 'color:#666; padding:0 4px; font-size:0.8rem;';
+                container.appendChild(span);
+            } else {
+                const btn = document.createElement('button');
+                btn.textContent = p;
+                btn.dataset.page = p;
+                btn.className = 'page-btn' + (p === currentPage ? ' active' : '');
+                btn.style.cssText = `
+                    padding: 4px 10px; border-radius: 4px; border: 1px solid #444;
+                    background: ${p === currentPage ? '#9c27b0' : '#222'};
+                    color: ${p === currentPage ? 'white' : '#aaa'};
+                    cursor: pointer; font-size: 0.78rem;
+                `;
+                btn.onclick = () => renderPage(p);
+                container.appendChild(btn);
+            }
+        });
+    }
+
+    function changePage(delta) {
+        const totalPages = Math.ceil(allRows.length / PAGE_SIZE);
+        renderPage(Math.max(1, Math.min(totalPages, currentPage + delta)));
+    }
+
+    // Search/filter
+    function filterTable(query) {
+        const q = query.toLowerCase().trim();
+        // Reset display trước để tránh row bị kẹt ở none
+        masterRows.forEach(r => r.style.display = '');
+        allRows = q
+            ? masterRows.filter(row => row.textContent.toLowerCase().includes(q))
+            : [...masterRows];
+        renderPage(1);
+    }
+        // ── Tab navigation ────────────────────────────────────────────
+    let historyInterval = null;
+
+    function showMainTab(tab) {
+        document.querySelectorAll('.top-nav-item').forEach(i => i.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+        document.getElementById('accountsSidebar').style.display =
+            (tab === 'accounts' || tab === 'update') ? 'block' : 'none';
+        document.getElementById('updateSidebar').style.display =
+            (tab === 'update') ? 'block' : 'none';
+        if (tab === 'accounts') showSubTab('all-accounts');
+        if (tab === 'update')   showSubTab('update-info');
+    }
+
+    function showSubTab(sub) {
+        document.querySelectorAll('.view-panel').forEach(v => v.style.display = 'none');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        clearInterval(historyInterval);
+        if (sub === 'all-accounts') {
+            document.getElementById('accountsView').style.display = 'block';
+        } else if (sub === 'reg-acc') {
+            document.getElementById('regAccView').style.display = 'block';
+        } else if (sub === 'history') {
+            document.getElementById('historyView').style.display = 'block';
+            loadHistory();
+            historyInterval = setInterval(loadHistory, 3000);
+        }
+    }
+
+    // ── Batch actions ─────────────────────────────────────────────
+    function runBatchAction(action, params = {}) {
+        const ids = getSelectedIds();
+        if (!ids.length) return alert('Vui lòng chọn ít nhất một tài khoản');
+        fetch('/api/accounts/batch-action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ account_ids: ids, action, params })
+        }).then(r => r.json()).then(d => { alert(d.message); showSubTab('history'); });
+    }
+
+    function submitProfileUpdate() {
+        const nickname = document.getElementById('newNickname').value;
+        const bio      = document.getElementById('newBio').value;
+        runBatchAction('update-profile', { nickname, bio });
+        closeModal('updateProfileModal');
+    }
+
+    function importAccs() {
+        const data = document.getElementById('importData').value;
+        fetch('/api/accounts/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: data })
+        }).then(() => location.reload());
+    }
+
+    // ── Batch Login (chạy login cho các account đang chọn) ────────
+    function runBatchLogin() {
+        const emails = getSelectedEmails();
+        if (!emails.length) return alert('Vui lòng chọn ít nhất một tài khoản có email');
+
+        if (!confirm(`Đăng nhập ${emails.length} tài khoản?`)) return;
+
+        let done = 0;
+        emails.forEach(email => {
+            fetch('/api/accounts/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            })
+            .then(r => r.json())
+            .then(d => {
+                done++;
+                console.log(`[${done}/${emails.length}] ${email}: ${d.message}`);
+                if (done === emails.length) {
+                    alert(`✅ Đã gửi lệnh đăng nhập cho ${emails.length} tài khoản. Xem History để theo dõi.`);
+                    showSubTab('history');
+                }
+            })
+            .catch(e => console.error(`Login error for ${email}:`, e));
+        });
+    }
+
+    // ── History ───────────────────────────────────────────────────
+    function loadHistory() {
+        fetch('/api/history').then(r => r.json()).then(data => {
+            const statusColors = {
+                success: '#4caf50', running: '#2196f3', failed: '#f44336',
+                warning: '#ff9800', queued: '#9e9e9e'
+            };
+            document.getElementById('historyTableBody').innerHTML = data.map(h => {
+                const color = statusColors[h.status.toLowerCase()] || '#aaa';
+                return `
+                <tr>
+                    <td>${h.time}</td>
+                    <td>${h.uid}</td>
+                    <td>${h.action}</td>
+                    <td style="color:${color}; font-weight:600;">${h.status}</td>
+                    <td style="font-size:0.75rem;color:#aaa;">${h.details || '-'}</td>
+                </tr>`;
+            }).join('');
+        }).catch(e => console.error(e));
+    }
+
+    // ── File upload ───────────────────────────────────────────────
+    function handleFileSelect(inputId, labelId, fileNameId) {
+        const file = document.getElementById(inputId).files[0];
+        if (!file) return;
+        document.getElementById(labelId).textContent    = `✅ ${file.name}`;
+        document.getElementById(fileNameId).textContent = `${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+    }
+
+    ['dropAccounts', 'dropProxies'].forEach(zoneId => {
+        const zone = document.getElementById(zoneId);
+        if (!zone) return;
+        zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('dragover'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault();
+            zone.classList.remove('dragover');
+            const inputId    = zoneId === 'dropAccounts' ? 'fileAccounts'    : 'fileProxies';
+            const labelId    = zoneId === 'dropAccounts' ? 'dropAccountsLabel' : 'dropProxiesLabel';
+            const fileNameId = zoneId === 'dropAccounts' ? 'accountsFileName'  : 'proxiesFileName';
+            const input = document.getElementById(inputId);
+            input.files = e.dataTransfer.files;
+            handleFileSelect(inputId, labelId, fileNameId);
+        });
+    });
+
+// ── Input mode toggle (file / link) ──────────────────────────────────
+function setInputMode(type, mode) {
+    const isAcc = type === 'accounts';
+    const fileZone  = document.getElementById(isAcc ? 'accFileZone'  : 'proxFileZone');
+    const linkZone  = document.getElementById(isAcc ? 'accLinkZone'  : 'proxLinkZone');
+    const btnFile   = document.getElementById(isAcc ? 'accModeFile'  : 'proxModeFile');
+    const btnLink   = document.getElementById(isAcc ? 'accModeLink'  : 'proxModeLink');
+    const active    = { background: '#9c27b0', color: 'white' };
+    const inactive  = { background: '#333',    color: '#aaa'   };
+    if (mode === 'file') {
+        fileZone.style.display = 'block'; linkZone.style.display = 'none';
+        Object.assign(btnFile.style, active); Object.assign(btnLink.style, inactive);
+    } else {
+        fileZone.style.display = 'none'; linkZone.style.display = 'block';
+        Object.assign(btnFile.style, inactive); Object.assign(btnLink.style, active);
+    }
+}
+
+// ── Chuyển link Google Sheets → CSV export URL ───────────────────────
+function sheetsLinkToCSV(url) {
+    // https://docs.google.com/spreadsheets/d/SHEET_ID/edit#gid=0
+    //   → https://docs.google.com/spreadsheets/d/SHEET_ID/export?format=csv&gid=0
+    const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+    if (!m) return null;
+    const sheetId = m[1];
+    const gidMatch = url.match(/[#&]gid=(\d+)/);
+    const gid = gidMatch ? gidMatch[1] : '0';
+    return `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+}
+
+// ── Parse CSV text → array of objects ────────────────────────────────
+function parseCSV(text) {
+    const lines = text.trim().split('\n').filter(l => l.trim());
+    if (!lines.length) return { headers: [], rows: [] };
+    const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
+    const rows = lines.slice(1).map(line => {
+        const vals = line.split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = vals[i] || ''; });
+        return obj;
+    });
+    return { headers, rows };
+}
+
+// ── Parse TXT (email|pass|proxy hoặc email,pass,proxy) ───────────────
+function parseTXT(text) {
+    const lines = text.trim().split('\n').filter(l => l.trim());
+    return lines.map(line => {
+        const sep = line.includes('|') ? '|' : line.includes('\t') ? '\t' : ',';
+        const parts = line.split(sep).map(p => p.trim());
+        return {
+            email:    parts[0] || '',
+            password: parts[1] || '',
+            proxy:    parts[2] || '',
+            raw:      line
+        };
+    });
+}
+
+// ── Auto-detect cột trong headers ────────────────────────────────────
+function autoMapColumns(headers) {
+    const find = (...keys) => headers.find(h => keys.some(k => h.includes(k))) || '';
+    return {
+        email:    find('email', 'mail', 'tài khoản', 'account'),
+        password: find('pass', 'password', 'mật khẩu', 'pwd'),
+        proxy:    find('proxy', 'ip', 'socks', 'http'),
+    };
+}
+
+// ── Fetch sheet / file và parse ──────────────────────────────────────
+async function loadAccountsData() {
+    // Kiểm tra đang ở mode file hay link
+    const isLink = document.getElementById('accLinkZone').style.display !== 'none';
+
+    if (isLink) {
+        const url = document.getElementById('accSheetLink').value.trim();
+        if (!url) throw new Error('Chưa nhập link Google Sheets');
+        const csvUrl = sheetsLinkToCSV(url);
+        if (!csvUrl) throw new Error('Link không hợp lệ. Cần link Google Sheets đúng định dạng');
+        document.getElementById('accLinkStatus').textContent = '⏳ Đang tải...';
+        const res = await fetch(csvUrl);
+        if (!res.ok) throw new Error('Không tải được sheet. Kiểm tra quyền chia sẻ công khai');
+        const text = await res.text();
+        document.getElementById('accLinkStatus').textContent = '✅ Đã tải';
+        return parseCSV(text);
+    } else {
+        const file = document.getElementById('fileAccounts').files[0];
+        if (!file) throw new Error('Chưa chọn file accounts');
+        const text = await file.text();
+        if (file.name.endsWith('.csv')) return parseCSV(text);
+        if (file.name.endsWith('.txt')) {
+            const rows = parseTXT(text);
+            return { headers: ['email','password','proxy'], rows };
+        }
+        // xlsx — dùng SheetJS nếu có, fallback txt
+        try {
+            const { read, utils } = await import('https://cdn.sheetjs.com/xlsx-0.20.0/package/xlsx.mjs');
+            const buf  = await file.arrayBuffer();
+            const wb   = read(buf);
+            const ws   = wb.Sheets[wb.SheetNames[0]];
+            const json = utils.sheet_to_json(ws, { defval: '' });
+            if (!json.length) return { headers: [], rows: [] };
+            const headers = Object.keys(json[0]).map(h => h.toLowerCase().trim());
+            const rows    = json.map(r => {
+                const o = {};
+                Object.entries(r).forEach(([k, v]) => { o[k.toLowerCase().trim()] = String(v); });
+                return o;
+            });
+            return { headers, rows };
+        } catch {
+            // Fallback: đọc như txt
+            const rows = parseTXT(text);
+            return { headers: ['email','password','proxy'], rows };
+        }
+    }
+}
+
+async function loadProxiesData() {
+    const isLink = document.getElementById('proxLinkZone').style.display !== 'none';
+    if (isLink) {
+        const url = document.getElementById('proxSheetLink').value.trim();
+        if (!url) return [];
+        const csvUrl = sheetsLinkToCSV(url);
+        if (!csvUrl) throw new Error('Link proxy không hợp lệ');
+        document.getElementById('proxLinkStatus').textContent = '⏳ Đang tải...';
+        const res  = await fetch(csvUrl);
+        const text = await res.text();
+        document.getElementById('proxLinkStatus').textContent = '✅ Đã tải';
+        const { rows } = parseCSV(text);
+        return rows.map(r => r.proxy || r.ip || r[Object.keys(r)[0]] || '').filter(Boolean);
+    } else {
+        const file = document.getElementById('fileProxies').files[0];
+        if (!file) return [];
+        const text = await file.text();
+        return text.trim().split('\n').map(l => l.trim()).filter(Boolean);
+    }
+}
+
+// ── Cập nhật column mapping UI ────────────────────────────────────────
+function updateColumnMapping(headers) {
+    if (!headers || headers.length <= 1) {
+        document.getElementById('columnMappingBox').style.display = 'none';
+        return;
+    }
+    document.getElementById('columnMappingBox').style.display = 'block';
+    const optionsHTML = '<option value="">-- tự động --</option>' +
+        headers.map(h => `<option value="${h}">${h}</option>`).join('');
+    ['mapEmail','mapPassword','mapProxy'].forEach(id => {
+        document.getElementById(id).innerHTML = optionsHTML;
+    });
+    // Auto-select
+    const auto = autoMapColumns(headers);
+    if (auto.email)    document.getElementById('mapEmail').value    = auto.email;
+    if (auto.password) document.getElementById('mapPassword').value = auto.password;
+    if (auto.proxy)    document.getElementById('mapProxy').value    = auto.proxy;
+}
+
+// ── Preview dữ liệu ───────────────────────────────────────────────────
+function showPreview(rows, previewId) {
+    const box = document.getElementById(previewId);
+    if (!rows.length) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.innerHTML = rows.slice(0, 3).map((r, i) =>
+        `<div style="margin-bottom:2px;">[${i+1}] ${JSON.stringify(r)}</div>`
+    ).join('') + (rows.length > 3 ? `<div style="color:#666">... và ${rows.length-3} dòng nữa</div>` : '');
+}
+
+    // ── Start Registration ────────────────────────────────────────────────
+    async function startRegistration() {
+        const statusBox = document.getElementById('regStatus');
+        statusBox.style.display = 'block';
+        statusBox.style.color   = '#4caf50';
+        statusBox.textContent   = '⏳ Đang đọc dữ liệu...';
+
+        try {
+            // 1. Load & parse accounts
+            const { headers, rows: rawRows } = await loadAccountsData();
+            if (!rawRows.length) throw new Error('Không có dữ liệu account nào');
+
+            // 2. Map cột
+            const mapE = document.getElementById('mapEmail')?.value    || '';
+            const mapP = document.getElementById('mapPassword')?.value || '';
+            const mapX = document.getElementById('mapProxy')?.value    || '';
+            const auto = autoMapColumns(headers);
+
+            const colEmail = mapE || auto.email    || 'email';
+            const colPass  = mapP || auto.password || 'password';
+            const colProxy = mapX || auto.proxy    || 'proxy';
+
+            const accounts = rawRows.map(r => ({
+                email:    r[colEmail]    || r['email']    || r[headers[0]] || '',
+                password: r[colPass]     || r['password'] || r[headers[1]] || '',
+                proxy:    r[colProxy]    || r['proxy']    || r[headers[2]] || '',
+            })).filter(a => a.email);
+
+            if (!accounts.length) throw new Error('Không parse được email nào. Kiểm tra lại cột mapping');
+
+            // 3. Load proxies (override nếu account chưa có)
+            const proxies = await loadProxiesData();
+
+            // 4. Ghép proxy nếu thiếu
+            accounts.forEach((a, i) => {
+                if (!a.proxy && proxies[i % proxies.length]) {
+                    a.proxy = proxies[i % proxies.length];
+                }
+            });
+
+            // 5. Tóm tắt
+            const withProxy = accounts.filter(a => a.proxy).length;
+            document.getElementById('parsedSummary').style.display = 'block';
+            document.getElementById('parsedSummary').textContent =
+                `✅ Đã đọc ${accounts.length} accounts, ${withProxy}/${accounts.length} có proxy`;
+
+            updateColumnMapping(headers);
+            showPreview(accounts, 'accPreview');
+
+            statusBox.textContent = `⏳ Gửi ${accounts.length} accounts lên server...`;
+
+            // 6. Gửi lên backend
+            const threads    = document.getElementById('regThreads').value;
+            const passFormat = document.getElementById('regPassFormat').value;
+            const autoLogin  = document.getElementById('regAutoLogin').checked;
+
+            const res  = await fetch('/api/start-registration', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // Lấy sheet_url nếu người dùng bật tùy chọn ghi Sheets
+                const sheetUrl = document.getElementById('enableSheetOutput')?.checked
+                    ? (document.getElementById('regSheetUrl')?.value.trim() || '')
+                    : '';
+
+                body: JSON.stringify({
+                    accounts,
+                    proxies,
+                    threads,
+                    pass_format: passFormat,
+                    auto_login:  autoLogin,
+                    sheet_url:   sheetUrl,
+                })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                statusBox.style.background  = '#1a2a1a';
+                statusBox.style.borderColor = '#2d5a2d';
+                statusBox.style.color       = '#4caf50';
+                statusBox.textContent       = `✅ ${data.message}`;
+                setTimeout(() => showSubTab('history'), 1500);
+            } else {
+                statusBox.style.background  = '#2a1a1a';
+                statusBox.style.borderColor = '#5a2d2d';
+                statusBox.style.color       = '#f44336';
+                statusBox.textContent       = `❌ ${data.message}`;
+            }
+
+        } catch (e) {
+            statusBox.style.background  = '#2a1a1a';
+            statusBox.style.borderColor = '#5a2d2d';
+            statusBox.style.color       = '#f44336';
+            statusBox.textContent       = `❌ ${e.message}`;
+        }
+    }
+    
+    // ── Account Detail Modal ──────────────────────────────────────
+    function openAccountDetail(email) {
+        if (!email || email === '-') return;
+        openModal('accountDetailModal');
+        document.getElementById('detailLoading').style.display  = 'block';
+        document.getElementById('detailContent').style.display  = 'none';
+        document.getElementById('detailLoading').innerHTML =
+            '<div class="spinner"></div><p style="color:var(--text-muted);margin-top:1rem;">Đang tải dữ liệu...</p>';
+
+        fetch(`/api/accounts/detail?email=${encodeURIComponent(email)}`)
+            .then(r => {
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                return r.json();
+            })
+            .then(d => renderAccountDetail(d))
+            .catch(err => {
+                document.getElementById('detailLoading').innerHTML =
+                    `<p style="color:#f44336">❌ Không tải được dữ liệu (${err.message})</p>`;
+            });
+    }
+
+    function renderAccountDetail(d) {
+        document.getElementById('detailLoading').style.display = 'none';
+        document.getElementById('detailContent').style.display = 'block';
+
+        // ── Status badge ──────────────────────────────────────────
+        const badge  = document.getElementById('detailStatusBadge');
+        const status = (d.status || 'unknown').toLowerCase();
+        const colors = {
+            success: '#4caf50', created: '#2196f3', live: '#4caf50',
+            failed:  '#f44336', error:   '#ff5722', captcha: '#ff9800',
+            unknown: '#9e9e9e'
+        };
+        const c = colors[status] || '#9e9e9e';
+        badge.textContent      = status.toUpperCase();
+        badge.style.background = c + '22';
+        badge.style.color      = c;
+        badge.style.border     = `1px solid ${c}`;
+
+        // ── Thông tin cơ bản ──────────────────────────────────────
+        document.getElementById('detailEmail').textContent     = d.email       || '—';
+        document.getElementById('detailEmailFull').textContent = d.email       || '—';
+        document.getElementById('detailNickname').textContent  = d.nickname    || '—';
+        document.getElementById('detailPassword').textContent  = d.tiktok_pass || '—';
+        document.getElementById('detailErrorMsg').textContent  = d.error_msg   || '—';
+
+        // ── Profile ID & UID ──────────────────────────────────────
+        document.getElementById('detailProfileId').textContent =
+            d.profile_id_display || d.ads_profile_id || d.profile_id || '—';
+        document.getElementById('detailTiktokUid').textContent =
+            d.tiktok_uid || '—';
+
+        // ── Proxy ─────────────────────────────────────────────────
+        document.getElementById('detailProxy').textContent = d.proxy_display || '—';
+
+        // ── Timestamps ────────────────────────────────────────────
+        const fmt = ts => {
+            if (!ts) return '—';
+            // Hỗ trợ Unix timestamp (số) và ISO string
+            const d2 = (typeof ts === 'number') ? new Date(ts * 1000) : new Date(ts);
+            return isNaN(d2) ? String(ts) : d2.toLocaleString('vi-VN');
+        };
+        document.getElementById('detailCreatedAt').textContent =
+            fmt(d.created_at);
+        document.getElementById('detailUpdatedAt').textContent =
+            fmt(d.updated_at || d.synced_at);
+
+        // ── Cookie ────────────────────────────────────────────────
+        document.getElementById('detailCookie').textContent =
+            d.cookie || '(chưa có)';
+
+        // ── Fingerprint ───────────────────────────────────────────
+        document.getElementById('detailFingerprint').textContent =
+            d.fingerprint ? JSON.stringify(d.fingerprint, null, 2) : '(chưa có)';
+
+        // ── Nút Login nhanh trong modal ───────────────────────────
+        const loginBtn = document.getElementById('detailLoginBtn');
+        if (loginBtn && d.email) {
+            loginBtn.onclick = () => quickLoginFromModal(d.email);
+            loginBtn.style.display = 'inline-block';
+        }
+    }
+
+    function quickLoginFromModal(email) {
+        if (!confirm(`Đăng nhập tài khoản: ${email}?`)) return;
+        fetch('/api/accounts/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        })
+        .then(r => r.json())
+        .then(d => {
+            alert(`${d.status === 'success' ? '✅' : '❌'} ${d.message}`);
+            if (d.status === 'success') {
+                closeModal('accountDetailModal');
+                showSubTab('history');
+            }
+        })
+        .catch(e => alert(`❌ Lỗi: ${e.message}`));
+    }
+
+    function copyCookie() {
+        const text = document.getElementById('detailCookie').textContent;
+        if (text === '(chưa có)') return alert('Không có cookie để copy');
+        navigator.clipboard.writeText(text).then(() => alert('✅ Đã copy cookie!'));
+    }
+
+    // ── Export helpers ────────────────────────────────────────
+    function toggleSheetsInput() {
+        const checked = document.getElementById('exportToSheets').checked;
+        document.getElementById('sheetsInputArea').style.display = checked ? 'block' : 'none';
+    }
+
+    function getExportCols() {
+        return Array.from(document.querySelectorAll('.export-col:checked')).map(c => c.value);
+    }
+
+    const COL_LABELS = {
+        email: 'Email', username: 'TikTok ID', tiktok_pass: 'Mật khẩu TikTok',
+        status: 'Trạng thái', proxy: 'Proxy', ads_profile_id: 'AdsPower Profile ID',
+        tiktok_uid: 'TikTok UID', cookie: 'Cookie', notes: 'Ghi chú', created_at: 'Ngày tạo'
+    };
+
+    async function fetchExportData() {
+        const scope    = document.querySelector('input[name="exportScope"]:checked').value;
+        const cols     = getExportCols();
+        const selectedIds = (scope === 'selected') ? getSelectedIds() : [];
+        const res  = await fetch('/api/accounts/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scope, selected_ids: selectedIds, columns: cols })
+        });
+        if (!res.ok) throw new Error(`Server error ${res.status}`);
+        return await res.json(); // { columns: [...], rows: [...] }
+    }
+
+    async function exportToCSV() {
+        try {
+            const { columns, rows } = await fetchExportData();
+            const headers = columns.map(c => COL_LABELS[c] || c);
+            const csvRows = [headers, ...rows.map(r => columns.map(c => {
+                const v = String(r[c] || '').replace(/"/g, '""');
+                return v.includes(',') || v.includes('\n') ? `"${v}"` : v;
+            }))];
+            const blob = new Blob(['\uFEFF' + csvRows.map(r => r.join(',')).join('\n')],
+                                { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a   = document.createElement('a');
+            a.href    = url;
+            a.download = `tiktok_accounts_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            closeModal('exportModal');
+        } catch(e) { alert('❌ Lỗi xuất CSV: ' + e.message); }
+    }
+
+    async function exportToExcel() {
+        try {
+            const { columns, rows } = await fetchExportData();
+
+            // Dùng SheetJS để tạo xlsx
+            const { utils, writeFile } = await import('https://cdn.sheetjs.com/xlsx-0.20.0/package/xlsx.mjs');
+            const headers = columns.map(c => COL_LABELS[c] || c);
+            const wsData  = [headers, ...rows.map(r => columns.map(c => r[c] || ''))];
+            const ws = utils.aoa_to_sheet(wsData);
+
+            // Style header row (auto col width)
+            const colWidths = columns.map((c, i) => ({
+                wch: Math.max(headers[i].length, ...rows.map(r => String(r[c]||'').length), 10)
+            }));
+            ws['!cols'] = colWidths;
+
+            const wb = utils.book_new();
+            utils.book_append_sheet(wb, ws, 'Tài khoản TikTok');
+            writeFile(wb, `tiktok_accounts_${new Date().toISOString().slice(0,10)}.xlsx`);
+
+            // Nếu chọn đẩy lên Sheets
+            if (document.getElementById('exportToSheets').checked) {
+                await pushToGoogleSheets(columns, rows);
+            } else {
+                closeModal('exportModal');
+            }
+        } catch(e) { alert('❌ Lỗi xuất Excel: ' + e.message); }
+    }
+
+    async function pushToGoogleSheets(columns, rows) {
+        const link = document.getElementById('exportSheetsLink').value.trim();
+        if (!link) { alert('⚠️ Vui lòng nhập link Google Sheets'); return; }
+        const statusEl = document.getElementById('sheetsExportStatus');
+        statusEl.style.color = '#ff9800';
+        statusEl.textContent = '⏳ Đang đẩy lên Sheets...';
+        try {
+            const res = await fetch('/api/accounts/export-to-sheets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sheet_url: link, columns, rows })
+            });
+            const d = await res.json();
+            if (d.success) {
+                statusEl.style.color   = '#4caf50';
+                statusEl.textContent   = `✅ Đã đẩy ${d.count} dòng lên Google Sheets`;
+                setTimeout(() => closeModal('exportModal'), 2000);
+            } else {
+                statusEl.style.color   = '#f44336';
+                statusEl.textContent   = `❌ ${d.message}`;
+            }
+        } catch(e) {
+            statusEl.style.color   = '#f44336';
+            statusEl.textContent   = `❌ Lỗi kết nối: ${e.message}`;
+        }
+    }
+
+    // ── Toggle Google Sheets output area ──────────────────────
+    function toggleSheetOutput() {
+        const checked = document.getElementById('enableSheetOutput').checked;
+        document.getElementById('sheetOutputArea').style.display = checked ? 'block' : 'none';
+    }
+
+    // ── Toggle Google Sheets output area ──────────────────────
+    function toggleSheetOutput() {
+        const checked = document.getElementById('enableSheetOutput').checked;
+        document.getElementById('sheetOutputArea').style.display = checked ? 'block' : 'none';
+    }
+
+    // ── Toggle Google Sheets output area ──────────────────────
+    function toggleSheetOutput() {
+        const checked = document.getElementById('enableSheetOutput').checked;
+        document.getElementById('sheetOutputArea').style.display = checked ? 'block' : 'none';
+    }
+
+    document.addEventListener('DOMContentLoaded', initPagination);
+    </script>
+
+</body>
+
+</html>
